@@ -1,7 +1,8 @@
 # server-assets
 
-Plugin jars used by the CI simulation (`.github/workflows/skript-server-sim.yml`).
+Plugin jars bundled for the simulator (`sim.yml` copies them into `plugins/`).
 
-- `GriefPrevention.jar` — GriefPrevention 16.18.8 (api 26.3), GPL-3.0. Copied as-is from the
-  server owner's copy. Source: https://github.com/GriefPrevention/GriefPrevention
-  SHA-256: 83d199575808ddba… (full hash: `sha256sum GriefPrevention.jar`).
+- `GriefPrevention.jar`: GriefPrevention 16.18.8 (api-version 26.3), licensed GPL-3.0.
+  Source: https://github.com/GriefPrevention/GriefPrevention
+  SHA-256: 83d199575808ddbab49de36990b99ed1e5549a8c4e844a9906ac30e90fe51701
+- `LICENSE-GPL-3.0.txt`: the GPL-3.0 license text, which must accompany redistribution.

@@ -1,7 +1,7 @@
 # Server-simulator-MC
 
 Runs a real Minecraft server (Paper + Skript + plugins) in GitHub Actions to check that your scripts load,
-without owning a server. Works with any Minecraft version Paper supports.
+without owning a server. Pick a `paper_version` that is at least the api-version of your plugins. Bot checks need a protocol library that knows that version.
 
 ## Use it from your repo
 
@@ -9,7 +9,7 @@ Create `.github/workflows/sim.yml` in your repo:
 
 ```yaml
 name: Skript server simulation
-on: [push, pull_request]
+on: [push]   # pull_request from forks gets a read-only token and cannot publish logs
 jobs:
   sim:
     uses: Ahmadzero4356/Server-simulator-MC/.github/workflows/sim.yml@main
@@ -30,6 +30,10 @@ jobs:
 1. Paper starts with the plugins; Skript loads your scripts (reports `Can't understand` errors).
 2. RCON runs `plugins`, `skript reload all`, and a console command, and fails if GriefPrevention is not loaded.
 3. An optional Java bot joins the server (`continue-on-error`) until a protocol library supports the Paper version.
+
+## License
+
+Simulator code: MIT (see LICENSE). Bundled GriefPrevention jar: GPL-3.0 (see server-assets/).
 
 ## Limits
 

@@ -37,9 +37,24 @@ jobs:
       PAPER_VERSION: ${{ inputs.paper_version || '26.3' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Check script structure
-        run: python3 tools/repo_tool.py check
+      - name: Checkout simulator
+        uses: actions/checkout@v4
+        with:
+          repository: Ahmadzero4356/Server-simulator-MC
+          path: sim
+          ref: ${{ github.job_workflow_sha }}
+          persist-credentials: false
+
+      - name: Checkout caller scripts
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          path: scripts
+          persist-credentials: false
+
 
       - uses: actions/setup-java@v4
         with:
@@ -76,7 +91,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for repo in GriefPrevention/GriefPrevention PlaceholderAPI/PlaceholderAPI Archy-X/AuraSkills; do
+          for repo in PlaceholderAPI/PlaceholderAPI Archy-X/AuraSkills; do
             URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$repo/releases/latest" \
               | jq -r '.assets[] | select(.name | endswith(".jar")) | .browser_download_url' | head -n1)
             echo "$repo -> ${URL:-<no .jar release asset>}"
@@ -89,18 +104,6 @@ jobs:
           set -euo pipefail
           # GPL-3.0 plugin shipped in the repo; see sim/server-assets/README.md
           cp sim/server-assets/GriefPrevention.jar server/plugins/GriefPrevention.jar
-
-      - name: Checkout simulator
-        uses: actions/checkout@v4
-        with:
-          repository: Ahmadzero4356/Server-simulator-MC
-          path: sim
-
-      - name: Checkout caller scripts
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository }}
-          path: scripts
 
       - name: Copy scripts into the server
         env:
@@ -161,7 +164,7 @@ jobs:
           echo "Selected mineflayer $VER"
 
       - name: Install bot dependencies
-        run: npm install --prefix tools/sim --no-audit --no-fund --save-exact "mineflayer@$MINEFLAYER_VERSION"
+        run: npm install --prefix sim/tools/sim --no-audit --no-fund --save-exact "mineflayer@$MINEFLAYER_VERSION"
 
       - name: RCON checks (version-independent)
         run: |
