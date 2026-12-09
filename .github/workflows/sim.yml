@@ -66,41 +66,33 @@ jobs:
           node-version: "22"
 
       - name: Generate per-run RCON password
-        run: echo "RCON_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+        run: |
+          PW=$(openssl rand -hex 24)
+          echo "::add-mask::$PW"
+          echo "RCON_PASSWORD=$PW" >> "$GITHUB_ENV"
 
-      - name: Download Paper and Skript
-        env:
-          # توكن المهمة يتجاوز حد GitHub API غير الموثّق (403) على عناوين الـ runners المشتركة
-          GH_TOKEN: ${{ github.token }}
+      - name: Download pinned Paper, Skript and add-ons (SHA-256 verified)
         run: |
           set -euo pipefail
           mkdir -p server/plugins
-
-          UA="groups-scripts-mc-ci"
-          PAPER_URL=$(curl -fsSL -H "User-Agent: $UA" \
-            "https://fill.papermc.io/v3/projects/paper/versions/$PAPER_VERSION/builds/latest" \
-            | jq -r '.downloads["server:default"].url')
-          curl -fsSL -H "User-Agent: $UA" -o server/paper.jar "$PAPER_URL"
-          BUILD=$PAPER_URL
-
-          SKRIPT_URL=$(curl -fsSL -H "User-Agent: $UA" -H "Authorization: Bearer $GH_TOKEN" \
-            https://api.github.com/repos/SkriptLang/Skript/releases/latest \
-            | jq -r '.assets[] | select(.name | endswith(".jar") and (contains("sources") | not)) | .browser_download_url' | head -n1)
-          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o server/plugins/Skript.jar "$SKRIPT_URL"
-          echo "Paper $PAPER_VERSION build $BUILD; Skript from $SKRIPT_URL"
-
-      - name: Download add-ons (GriefPrevention, PlaceholderAPI, AuraSkills)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for repo in PlaceholderAPI/PlaceholderAPI Archy-X/AuraSkills; do
-            URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$repo/releases/latest" \
-              | jq -r '.assets[] | select(.name | endswith(".jar")) | .browser_download_url' | head -n1)
-            echo "$repo -> ${URL:-<no .jar release asset>}"
-            if [ -z "$URL" ]; then echo "::warning::no jar asset for $repo; skipped"; continue; fi
-            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o "server/plugins/$(basename "$URL")" "$URL"
-          done
+          # Each artifact is pinned by URL and SHA-256. A mismatch fails the job.
+          # To change a version: download it, run sha256sum, update both lines here.
+          fetch() { # url sha256 dest
+            curl -fsSL -o "$3" "$1"
+            echo "$2  $3" | sha256sum -c -
+          }
+          case "$PAPER_VERSION" in
+            26.3) fetch "https://fill-data.papermc.io/v1/objects/2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364/paper-26.3-273.jar" \
+                        2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364 server/paper.jar ;;
+            *) echo "::error::no pinned Paper checksum for $PAPER_VERSION; add one to this step"; exit 1 ;;
+          esac
+          fetch "https://github.com/SkriptLang/Skript/releases/download/2.17.2/Skript-2.17.2.jar" \
+                046d28f809b1d8834dad34ea91d727e4b25e8a2b587cbb9c80bd98482659866a server/plugins/Skript.jar
+          fetch "https://github.com/PlaceholderAPI/PlaceholderAPI/releases/download/2.12.3/PlaceholderAPI-2.12.3.jar" \
+                fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437 server/plugins/PlaceholderAPI-2.12.3.jar
+          fetch "https://github.com/Archy-X/AuraSkills/releases/download/2.4.0/AuraSkills-2.4.0.jar" \
+                de54cbd2e33d65e8b1704751ae4121ed2f5b466ba89c63a1aadf3a3e629d6a40 server/plugins/AuraSkills-2.4.0.jar
+          echo "all pinned artifacts verified"
 
       - name: Record jar checksums (to pin versions later)
         run: |
