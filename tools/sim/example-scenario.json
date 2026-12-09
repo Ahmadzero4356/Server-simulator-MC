@@ -1,0 +1,7 @@
+{
+  "steps": [
+    {"cmd": "plugins", "expect": "GriefPrevention"},
+    {"cmd": "skript reload all"},
+    {"cmd": "list"}
+  ]
+}

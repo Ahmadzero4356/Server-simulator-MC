@@ -39,3 +39,21 @@ Simulator code: MIT (see LICENSE). Bundled GriefPrevention jar: GPL-3.0 (see ser
 
 - The bot needs a protocol library that knows the Paper version; check before relying on it.
 - Player-only commands and player movement are not tested by RCON checks.
+
+## Owner scenarios (MVP)
+
+Put `sim-scenario.json` in the folder of your caller repo's scripts (the `scripts` checkout root). The simulator runs its steps as server console commands over RCON, after the server has loaded your scripts:
+
+```json
+{"steps": [
+  {"cmd": "plugins", "expect": "GriefPrevention"},
+  {"cmd": "skript reload all"}
+]}
+```
+
+- Only allowlisted commands run (`plugins`, `list`, `version`, `tps`, `skript …`, `adminaction …`). The allowlist is in `tools/sim/scenario.py`; a caller cannot widen it from its own repo.
+- Limits: 50 steps, 200 characters per command, single line.
+- `expect` is an optional substring that must appear in the output.
+- Results go to `scenario-report.json`. Any failed expectation fails the job.
+
+**Not yet supported:** moving a player. That needs a protocol client that supports the server version (planned when one is available).

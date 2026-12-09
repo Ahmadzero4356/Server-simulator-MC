@@ -102,6 +102,12 @@ jobs:
             curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o "server/plugins/$(basename "$URL")" "$URL"
           done
 
+      - name: Record jar checksums (to pin versions later)
+        run: |
+          set -uo pipefail
+          { echo "## Plugin jar SHA-256"; echo '```'; sha256sum server/paper.jar server/plugins/*.jar; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          sha256sum server/paper.jar server/plugins/*.jar
+
       - name: Install GriefPrevention (from repo)
         run: |
           set -euo pipefail
@@ -179,6 +185,10 @@ jobs:
           python3 -I sim/tools/sim/rcon.py "$RCON_PASSWORD" "plugins" "skript reload all" "adminaction SimAdmin test-action" 2>&1 | tee rcon-out.txt
           grep -q "GriefPrevention" rcon-out.txt || { echo "::error::GriefPrevention not listed"; exit 1; }
           if grep -q "Could not load\|Unsupported API" server/server.log 2>/dev/null; then echo "::error::plugin load errors"; exit 1; fi
+
+      - name: Owner scenario (allowlisted commands only)
+        if: hashFiles('scripts/sim-scenario.json') != ''
+        run: python3 -I sim/tools/sim/scenario.py scripts/sim-scenario.json "$RCON_PASSWORD"
 
       - name: Run scripted bot
         continue-on-error: true
