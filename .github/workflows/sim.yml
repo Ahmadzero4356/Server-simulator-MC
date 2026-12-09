@@ -31,7 +31,7 @@ jobs:
   simulate:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # needed to publish logs to the ci-logs branch
+      contents: read
     timeout-minutes: 25
     env:
       PAPER_VERSION: ${{ inputs.paper_version || '26.3' }}
@@ -64,6 +64,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Generate per-run RCON password
+        run: echo "RCON_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
 
       - name: Download Paper and Skript
         env:
@@ -115,6 +118,10 @@ jobs:
           IFS=',' read -ra ARR <<< "$GROUPS"
           for group in "${ARR[@]}"; do
             group="${group# }"; group="${group% }"
+            case "$group" in
+              ""|*..*|/*|*/*) echo "::error::invalid script group: '$group'"; exit 1 ;;
+            esac
+            [ -d "scripts/$group" ] || { echo "::error::script group not found in caller repo: '$group'"; exit 1; }
             mkdir -p "$DEST/$group"
             cp "scripts/$group"/*.sk "$DEST/$group/"
           done
@@ -125,7 +132,7 @@ jobs:
         run: |
           set -uo pipefail
           echo "eula=true" > eula.txt
-          printf 'online-mode=false\nspawn-protection=0\nmax-players=5\nenable-rcon=true\nrcon.port=25575\nrcon.password=simpass\n' > server.properties
+          printf 'online-mode=false\nserver-ip=127.0.0.1\nspawn-protection=0\nmax-players=5\nenable-rcon=true\nrcon.port=25575\nrcon.password=%s\n' "$RCON_PASSWORD" > server.properties
 
           # أنبوب الكونسول: يبقى مفتوحاً بحامل للكتابة حتى تستطيع خطوات لاحقة إرسال أوامر
           rm -f console
@@ -169,7 +176,7 @@ jobs:
       - name: RCON checks (version-independent)
         run: |
           set -uo pipefail
-          python3 -I sim/tools/sim/rcon.py simpass "plugins" "skript reload all" "adminaction SimAdmin test-action" 2>&1 | tee rcon-out.txt
+          python3 -I sim/tools/sim/rcon.py "$RCON_PASSWORD" "plugins" "skript reload all" "adminaction SimAdmin test-action" 2>&1 | tee rcon-out.txt
           grep -q "GriefPrevention" rcon-out.txt || { echo "::error::GriefPrevention not listed"; exit 1; }
           if grep -q "Could not load\|Unsupported API" server/server.log 2>/dev/null; then echo "::error::plugin load errors"; exit 1; fi
 
@@ -233,23 +240,6 @@ jobs:
             echo "Errors for missing add-ons (AuraSkills, GriefPrevention, PlaceholderAPI) are expected in this simulation."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publish logs to ci-logs branch
-        if: always()
-        env:
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          set -uo pipefail
-          D=$(mktemp -d)
-          cp "$GITHUB_WORKSPACE/server/server.log" "$GITHUB_WORKSPACE/server/bot-transcript.txt" "$D"/ || echo "::warning::no log files to copy"
-          cd "$D"
-          git init -q -b ci-logs
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -A
-          git commit -qm "logs for run $RUN_ID"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-logs:ci-logs
-          echo "published to ci-logs (run $RUN_ID)"
-
       - name: Upload server log and bot transcript
         if: always()
         uses: actions/upload-artifact@v4
@@ -259,3 +249,35 @@ jobs:
             server/server.log
             server/bot-transcript.txt
           if-no-files-found: ignore
+
+  publish-logs:
+    needs: simulate
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # only this job may write; it pushes the ci-logs branch
+    steps:
+      - name: Download server log and bot transcript
+        uses: actions/download-artifact@v4
+        with:
+          name: server-log
+          path: logs
+        continue-on-error: true
+
+      - name: Push logs to ci-logs branch
+        env:
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          D=$(mktemp -d)
+          cp logs/* "$D"/ 2>/dev/null || echo "::warning::no log files to publish"
+          cd "$D"
+          git init -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "logs for run $RUN_ID" || { echo "nothing to publish"; exit 0; }
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs:ci-logs
+          echo "published to ci-logs (run $RUN_ID)"
