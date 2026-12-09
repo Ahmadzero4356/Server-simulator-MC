@@ -1,0 +1,7 @@
+{
+  "name": "groups-scripts-mc-sim-bot",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Scripted Java client that exercises the Skript simulation server in CI. mineflayer is installed by the workflow at the newest release at least 14 days old.",
+  "license": "UNLICENSED"
+}

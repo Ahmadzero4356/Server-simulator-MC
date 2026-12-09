@@ -1,0 +1,258 @@
+name: Skript server simulation
+
+# يشغّل سيرفر Paper حقيقياً مع Skript ويحمّل سكربتات المستودع،
+# ثم يرسل بوت Java أوامر تجريبية، ويفحص سجل السيرفر بحثاً عن استثناءات Skript،
+# ويلخّص أخطاء التحليل في Job Summary.
+
+on:
+  workflow_call:
+    inputs:
+      paper_version:
+        description: "Paper Minecraft version (must be >= the plugins' api-version)"
+        required: false
+        type: string
+        default: "26.3"
+      script_groups:
+        description: "Comma-separated folders of .sk files in the caller repo"
+        required: false
+        type: string
+        default: "Core boot,claim (GriefPrevention),item admin"
+  workflow_dispatch:
+    inputs:
+      paper_version:
+        description: "Paper Minecraft version"
+        required: false
+        default: "26.3"
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # needed to publish logs to the ci-logs branch
+    timeout-minutes: 25
+    env:
+      PAPER_VERSION: ${{ inputs.paper_version || '26.3' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check script structure
+        run: python3 tools/repo_tool.py check
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download Paper and Skript
+        env:
+          # توكن المهمة يتجاوز حد GitHub API غير الموثّق (403) على عناوين الـ runners المشتركة
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p server/plugins
+
+          UA="groups-scripts-mc-ci"
+          PAPER_URL=$(curl -fsSL -H "User-Agent: $UA" \
+            "https://fill.papermc.io/v3/projects/paper/versions/$PAPER_VERSION/builds/latest" \
+            | jq -r '.downloads["server:default"].url')
+          curl -fsSL -H "User-Agent: $UA" -o server/paper.jar "$PAPER_URL"
+          BUILD=$PAPER_URL
+
+          SKRIPT_URL=$(curl -fsSL -H "User-Agent: $UA" -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/SkriptLang/Skript/releases/latest \
+            | jq -r '.assets[] | select(.name | endswith(".jar") and (contains("sources") | not)) | .browser_download_url' | head -n1)
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o server/plugins/Skript.jar "$SKRIPT_URL"
+          echo "Paper $PAPER_VERSION build $BUILD; Skript from $SKRIPT_URL"
+
+      - name: Download add-ons (GriefPrevention, PlaceholderAPI, AuraSkills)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for repo in GriefPrevention/GriefPrevention PlaceholderAPI/PlaceholderAPI Archy-X/AuraSkills; do
+            URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/$repo/releases/latest" \
+              | jq -r '.assets[] | select(.name | endswith(".jar")) | .browser_download_url' | head -n1)
+            echo "$repo -> ${URL:-<no .jar release asset>}"
+            if [ -z "$URL" ]; then echo "::warning::no jar asset for $repo; skipped"; continue; fi
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -o "server/plugins/$(basename "$URL")" "$URL"
+          done
+
+      - name: Install GriefPrevention (from repo)
+        run: |
+          set -euo pipefail
+          # GPL-3.0 plugin shipped in the repo; see sim/server-assets/README.md
+          cp sim/server-assets/GriefPrevention.jar server/plugins/GriefPrevention.jar
+
+      - name: Checkout simulator
+        uses: actions/checkout@v4
+        with:
+          repository: Ahmadzero4356/Server-simulator-MC
+          path: sim
+
+      - name: Checkout caller scripts
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          path: scripts
+
+      - name: Copy scripts into the server
+        env:
+          GROUPS: ${{ inputs.script_groups || 'Core boot,claim (GriefPrevention),item admin' }}
+        run: |
+          set -euo pipefail
+          DEST=server/plugins/Skript/scripts
+          mkdir -p "$DEST"
+          IFS=',' read -ra ARR <<< "$GROUPS"
+          for group in "${ARR[@]}"; do
+            group="${group# }"; group="${group% }"
+            mkdir -p "$DEST/$group"
+            cp "scripts/$group"/*.sk "$DEST/$group/"
+          done
+          find "$DEST" -name '*.sk' | sort
+
+      - name: Boot server and load scripts
+        working-directory: server
+        run: |
+          set -uo pipefail
+          echo "eula=true" > eula.txt
+          printf 'online-mode=false\nspawn-protection=0\nmax-players=5\nenable-rcon=true\nrcon.port=25575\nrcon.password=simpass\n' > server.properties
+
+          # أنبوب الكونسول: يبقى مفتوحاً بحامل للكتابة حتى تستطيع خطوات لاحقة إرسال أوامر
+          rm -f console
+          mkfifo console
+          setsid bash -c 'tail -f console | java -Xmx1G -jar paper.jar --nogui > server.log 2>&1' </dev/null >/dev/null 2>&1 &
+          setsid sleep infinity > console &
+
+          for i in $(seq 1 180); do
+            if grep -q 'Done (' server.log 2>/dev/null; then break; fi
+            if ! pgrep -f 'paper.jar --nogui' >/dev/null; then
+              echo "::error::server process exited during startup"
+          echo "--- ls server/ ---"; ls -la; echo "--- plugins/ ---"; ls -la plugins || true
+          echo "--- server.log ---"; tail -n 120 server.log 2>/dev/null || echo "(no server.log in $(pwd))"
+          echo "--- java procs ---"; ps -ef | grep -i "[j]ava" || echo "(no java process)"
+          exit 1
+            fi
+            sleep 2
+          done
+          grep -q 'Done (' server.log || { echo "::error::server did not finish starting"; tail -n 80 server.log; exit 1; }
+
+          # إعادة تحميل كل السكربتات بعد الإقلاع لالتقاط أخطاء التحليل مرة ثانية
+          echo "sk reload all" > console
+          sleep 15
+
+      - name: Pick mineflayer version (newest release at least 14 days old)
+        run: |
+          set -euo pipefail
+          CUTOFF=$(date -u -d '14 days ago' +%s)
+          VER=$(npm view mineflayer time --json | jq -r --argjson cut "$CUTOFF" '
+            to_entries[]
+            | select(.key | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
+            | select((.value | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) <= $cut)
+            | .key' | sort -V | tail -n1)
+          test -n "$VER"
+          echo "MINEFLAYER_VERSION=$VER" >> "$GITHUB_ENV"
+          echo "Selected mineflayer $VER"
+
+      - name: Install bot dependencies
+        run: npm install --prefix tools/sim --no-audit --no-fund --save-exact "mineflayer@$MINEFLAYER_VERSION"
+
+      - name: RCON checks (version-independent)
+        run: |
+          set -uo pipefail
+          python3 -I sim/tools/sim/rcon.py simpass "plugins" "skript reload all" "adminaction SimAdmin test-action" 2>&1 | tee rcon-out.txt
+          grep -q "GriefPrevention" rcon-out.txt || { echo "::error::GriefPrevention not listed"; exit 1; }
+          if grep -q "Could not load\|Unsupported API" server/server.log 2>/dev/null; then echo "::error::plugin load errors"; exit 1; fi
+
+      - name: Run scripted bot
+        continue-on-error: true
+        env:
+          SIM_TRANSCRIPT: ${{ github.workspace }}/server/bot-transcript.txt
+        run: node sim/tools/sim/bot.js
+
+      - name: Stop server
+        if: always()
+        working-directory: server
+        run: |
+          if pgrep -f 'paper.jar --nogui' >/dev/null; then
+            timeout 5 bash -c 'echo stop > console' || true
+            for i in $(seq 1 45); do
+              pgrep -f 'paper.jar --nogui' >/dev/null || break
+              sleep 2
+            done
+          fi
+          pkill -f 'paper.jar --nogui' || true
+          pkill -f 'sleep infinity' || true
+          pkill -f 'tail -f console' || true
+          true
+
+      - name: Check server log for Skript exceptions
+        if: always()
+        run: python3 sim/tools/sim/check_log.py server/server.log
+
+      - name: Summarize Skript results
+        if: always()
+        working-directory: server
+        run: |
+          echo "::group::Skript lines from server.log"
+          grep -E '\[Skript\]|Done \(|Skript' server.log | head -n 400 || true
+          echo "::endgroup::"
+          echo "::group::Lines with [Skript] and 'error' (case-insensitive)"
+          grep -i '\[Skript\]' server.log | grep -i 'error' | head -n 200 || echo "(none)"
+          echo "::endgroup::"
+          echo "::group::Error blocks from server.log"
+          grep -n -A 25 -E 'ERROR|Exception|Caused by' server.log | head -n 400 || true
+          echo "::endgroup::"
+          echo "::group::Bot transcript"
+          cat bot-transcript.txt 2>/dev/null || echo "(no transcript: bot did not run)"
+          echo "::endgroup::"
+          {
+            echo "## Skript parse results"
+            echo
+            echo '```'
+            grep -E '\[Skript\]' server.log | grep -iE 'error|could not|unexpected|invalid|not found|unknown' | head -n 200 || true
+            echo '```'
+            echo
+            echo "Total Skript error-like lines: $(grep -E '\[Skript\]' server.log | grep -ciE 'error|could not|unexpected|invalid|not found|unknown' || true)"
+            echo
+            echo "## Bot transcript"
+            echo
+            echo '```'
+            cat bot-transcript.txt 2>/dev/null || echo "(no transcript)"
+            echo '```'
+            echo
+            echo "Errors for missing add-ons (AuraSkills, GriefPrevention, PlaceholderAPI) are expected in this simulation."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish logs to ci-logs branch
+        if: always()
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          D=$(mktemp -d)
+          cp "$GITHUB_WORKSPACE/server/server.log" "$GITHUB_WORKSPACE/server/bot-transcript.txt" "$D"/ || echo "::warning::no log files to copy"
+          cd "$D"
+          git init -q -b ci-logs
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "logs for run $RUN_ID"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-logs:ci-logs
+          echo "published to ci-logs (run $RUN_ID)"
+
+      - name: Upload server log and bot transcript
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-log
+          path: |
+            server/server.log
+            server/bot-transcript.txt
+          if-no-files-found: ignore

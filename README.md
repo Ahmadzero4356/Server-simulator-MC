@@ -1,2 +1,37 @@
 # Server-simulator-MC
-It is a Minecraft server simulator system designed for use in building plugins &amp; skripts and Other things 
+
+Runs a real Minecraft server (Paper + Skript + plugins) in GitHub Actions to check that your scripts load,
+without owning a server. Works with any Minecraft version Paper supports.
+
+## Use it from your repo
+
+Create `.github/workflows/sim.yml` in your repo:
+
+```yaml
+name: Skript server simulation
+on: [push, pull_request]
+jobs:
+  sim:
+    uses: Ahmadzero4356/Server-simulator-MC/.github/workflows/sim.yml@main
+    with:
+      paper_version: "26.3"                       # must be >= the plugins' api-version
+      script_groups: "Core boot,claim (GriefPrevention),item admin"   # folders of .sk files
+    permissions:
+      contents: write                             # only if you want logs on the ci-logs branch
+```
+
+- Your scripts are the `.sk` files in the folders listed in `script_groups`.
+- Plugins: GriefPrevention is bundled in `server-assets/` (GPL-3.0, see that folder's README);
+  PlaceholderAPI and AuraSkills are downloaded from their GitHub releases.
+- Logs of each run are pushed to the `ci-logs` branch of your repo (`server.log`, `bot-transcript.txt`).
+
+## What is checked
+
+1. Paper starts with the plugins; Skript loads your scripts (reports `Can't understand` errors).
+2. RCON runs `plugins`, `skript reload all`, and a console command, and fails if GriefPrevention is not loaded.
+3. An optional Java bot joins the server (`continue-on-error`) until a protocol library supports the Paper version.
+
+## Limits
+
+- The bot needs a protocol library that knows the Paper version; check before relying on it.
+- Player-only commands and player movement are not tested by RCON checks.
