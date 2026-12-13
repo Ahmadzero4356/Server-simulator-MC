@@ -111,6 +111,13 @@ class MainTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             dl.assert_not_called()
 
+    def test_http_error_names_url(self):
+        import urllib.error
+        err = urllib.error.HTTPError("https://example.invalid/paper.jar", 403, "Forbidden", None, None)
+        with mock.patch.object(fv.urllib.request, "urlopen", side_effect=err):
+            with self.assertRaisesRegex(fv.VersionsError, "example.invalid/paper.jar.*403"):
+                fv.download("https://example.invalid/paper.jar")
+
     def test_shipped_default_file_is_valid(self):
         here = os.path.dirname(os.path.abspath(fv.__file__))
         with open(os.path.join(here, "default-versions.json"), encoding="utf-8") as f:
