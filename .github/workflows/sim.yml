@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: "26.3"
+      sim_ref:
+        description: "Branch/tag/SHA of this simulator to check out (empty = github.job_workflow_sha, which can resolve to the default branch)"
+        required: false
+        type: string
+        default: ""
       script_groups:
         description: "Comma-separated folders of .sk files in the caller repo"
         required: false
@@ -49,7 +54,7 @@ jobs:
         with:
           repository: Ahmadzero4356/Server-simulator-MC
           path: sim
-          ref: ${{ github.job_workflow_sha }}
+          ref: ${{ inputs.sim_ref || github.job_workflow_sha }}
           token: ${{ secrets.sim_read_token || github.token }}
           persist-credentials: false
 
