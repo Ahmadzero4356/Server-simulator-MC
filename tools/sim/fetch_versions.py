@@ -25,6 +25,7 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -78,8 +79,13 @@ def validate(data, expected_paper_version):
 
 def download(url):
     """Return the bytes at url (separate function so tests can replace it)."""
-    with urllib.request.urlopen(url, timeout=120) as resp:
-        return resp.read()
+    try:
+        with urllib.request.urlopen(url, timeout=120) as resp:
+            return resp.read()
+    except urllib.error.HTTPError as e:
+        raise VersionsError(f"download failed: {url} returned HTTP {e.code}") from e
+    except urllib.error.URLError as e:
+        raise VersionsError(f"download failed: {url}: {e.reason}") from e
 
 
 def fetch_one(url, sha256, dest):
