@@ -24,6 +24,16 @@ jobs:
 - Plugins: GriefPrevention is bundled in `server-assets/` (GPL-3.0, see that folder's README);
   PlaceholderAPI and AuraSkills are downloaded from their GitHub releases.
 - Logs of each run are pushed to the `ci-logs` branch of your repo (`server.log`, `bot-transcript.txt`).
+- Versions: put `sim-versions.json` in your repo root (the `scripts` checkout root). It lists the Paper jar and each plugin jar with an `https` URL and a SHA-256. Every file is verified before the server starts; a missing or wrong checksum fails the job. Without this file, the simulator's `tools/sim/default-versions.json` is used.
+
+```json
+{
+  "paper": {"version": "26.3", "url": "https://...", "sha256": "<64 hex>"},
+  "plugins": [{"name": "Skript.jar", "url": "https://...", "sha256": "<64 hex>"}]
+}
+```
+
+  `paper.version` must equal the workflow's `paper_version` input.
 
 ## What is checked
 
