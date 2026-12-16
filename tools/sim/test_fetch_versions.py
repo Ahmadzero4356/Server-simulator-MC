@@ -1,4 +1,4 @@
-"""Tests for fetch_versions.py. Run: python3 -I -m unittest discover -s tools/sim -p 'test_*.py'"""
+"""Tests for fv.py. Run: python3 -I -m unittest discover -s tools/sim -p 'test_*.py'"""
 
 import hashlib
 import json
@@ -22,9 +22,9 @@ def make_file(tmp, data):
 
 def base(paper_version="26.3", plugins=None):
     return {
-        "paper": {"version": paper_version, "url": "https://example.invalid/paper.jar", "sha256": GOOD_SHA},
+        "paper": {"version": paper_version, "url": "https://fill.papermc.io/paper.jar", "sha256": GOOD_SHA},
         "plugins": plugins if plugins is not None else [
-            {"name": "Skript.jar", "url": "https://example.invalid/Skript.jar", "sha256": GOOD_SHA}
+            {"name": "Skript.jar", "url": "https://fill.papermc.io/Skript.jar", "sha256": GOOD_SHA}
         ],
     }
 
@@ -53,7 +53,7 @@ class ValidateTests(unittest.TestCase):
 
     def test_http_url_rejected(self):
         d = base()
-        d["plugins"][0]["url"] = "http://example.invalid/Skript.jar"
+        d["plugins"][0]["url"] = "http://fill.papermc.io/Skript.jar"
         with self.assertRaisesRegex(fv.VersionsError, "https"):
             fv.validate(d, "26.3")
 
@@ -113,10 +113,10 @@ class MainTests(unittest.TestCase):
 
     def test_http_error_names_url(self):
         import urllib.error
-        err = urllib.error.HTTPError("https://example.invalid/paper.jar", 403, "Forbidden", None, None)
+        err = urllib.error.HTTPError("https://fill.papermc.io/paper.jar", 403, "Forbidden", None, None)
         with mock.patch.object(fv.urllib.request, "urlopen", side_effect=err):
-            with self.assertRaisesRegex(fv.VersionsError, "example.invalid/paper.jar.*403"):
-                fv.download("https://example.invalid/paper.jar")
+            with self.assertRaisesRegex(fv.VersionsError, "fill.papermc.io/paper.jar.*403"):
+                fv.download("https://fill.papermc.io/paper.jar")
 
     def test_shipped_default_file_is_valid(self):
         here = os.path.dirname(os.path.abspath(fv.__file__))
@@ -126,3 +126,27 @@ class MainTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaperApiTests(unittest.TestCase):
+    GOOD = b'{"downloads": {"server:default": {"url": "https://fill-data.papermc.io/v1/objects/x/paper.jar", "checksums": {"sha256": "%s"}}}}' % (b"a" * 64)
+
+    def test_resolves_url_and_sha_from_api(self):
+        url, sha = fv.resolve_paper_from_api("26.3", get=lambda u: self.GOOD)
+        self.assertTrue(url.startswith("https://fill-data.papermc.io/"))
+        self.assertEqual(sha, "a" * 64)
+
+    def test_rejects_disallowed_host(self):
+        bad = self.GOOD.replace(b"fill-data.papermc.io", b"evil.example")
+        with self.assertRaises(fv.VersionsError):
+            fv.resolve_paper_from_api("26.3", get=lambda u: bad)
+
+    def test_rejects_unexpected_shape(self):
+        with self.assertRaises(fv.VersionsError):
+            fv.resolve_paper_from_api("26.3", get=lambda u: b"{}")
+
+    def test_plugin_on_disallowed_host_rejected(self):
+        data = {"paper": {"version": "26.3", "url": "https://fill.papermc.io/x.jar", "sha256": "a" * 64},
+                "plugins": [{"name": "A.jar", "url": "https://evil.example/A.jar", "sha256": "a" * 64}]}
+        with self.assertRaises(fv.VersionsError):
+            fv.validate(data, "26.3")
