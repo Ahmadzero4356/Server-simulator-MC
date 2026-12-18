@@ -16,6 +16,11 @@ on:
         required: false
         type: string
         default: "26.3"
+      sim_ref:
+        description: "Branch/tag/SHA of this simulator to check out (empty = github.job_workflow_sha, which can resolve to the default branch)"
+        required: false
+        type: string
+        default: ""
       script_groups:
         description: "Comma-separated folders of .sk files in the caller repo"
         required: false
@@ -49,7 +54,7 @@ jobs:
         with:
           repository: Ahmadzero4356/Server-simulator-MC
           path: sim
-          ref: ${{ github.job_workflow_sha }}
+          ref: ${{ inputs.sim_ref || github.job_workflow_sha }}
           token: ${{ secrets.sim_read_token || github.token }}
           persist-credentials: false
 
@@ -76,28 +81,20 @@ jobs:
           echo "::add-mask::$PW"
           echo "RCON_PASSWORD=$PW" >> "$GITHUB_ENV"
 
-      - name: Download pinned Paper, Skript and add-ons (SHA-256 verified)
+      - name: Download Paper and add-ons from versions file (SHA-256 verified)
         run: |
           set -euo pipefail
-          mkdir -p server/plugins
-          # Each artifact is pinned by URL and SHA-256. A mismatch fails the job.
-          # To change a version: download it, run sha256sum, update both lines here.
-          fetch() { # url sha256 dest
-            curl -fsSL -o "$3" "$1"
-            echo "$2  $3" | sha256sum -c -
-          }
-          case "$PAPER_VERSION" in
-            26.3) fetch "https://fill-data.papermc.io/v1/objects/2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364/paper-26.3-273.jar" \
-                        2279e4e07120679c8847eee24565b37494b8189b7fd9f33767a3757f2f041364 server/paper.jar ;;
-            *) echo "::error::no pinned Paper checksum for $PAPER_VERSION; add one to this step"; exit 1 ;;
-          esac
-          fetch "https://github.com/SkriptLang/Skript/releases/download/2.17.2/Skript-2.17.2.jar" \
-                046d28f809b1d8834dad34ea91d727e4b25e8a2b587cbb9c80bd98482659866a server/plugins/Skript.jar
-          fetch "https://github.com/PlaceholderAPI/PlaceholderAPI/releases/download/2.12.3/PlaceholderAPI-2.12.3.jar" \
-                fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437 server/plugins/PlaceholderAPI-2.12.3.jar
-          fetch "https://github.com/Archy-X/AuraSkills/releases/download/2.4.0/AuraSkills-2.4.0.jar" \
-                de54cbd2e33d65e8b1704751ae4121ed2f5b466ba89c63a1aadf3a3e629d6a40 server/plugins/AuraSkills-2.4.0.jar
-          echo "all pinned artifacts verified"
+          # Caller may ship scripts/sim-versions.json (URL + SHA-256 per jar, see README).
+          # Without it, the simulator's default-versions.json is used. Any mismatch fails the job.
+          if [ -f scripts/sim-versions.json ]; then
+            VERSIONS=scripts/sim-versions.json
+          else
+            VERSIONS=sim/tools/sim/default-versions.json
+            echo "No scripts/sim-versions.json in caller repo; using simulator defaults."
+          fi
+          echo "Versions file: $VERSIONS"
+          python3 -I sim/tools/sim/fetch_versions.py "$VERSIONS" server "$PAPER_VERSION"
+          echo "all listed artifacts verified"
 
       - name: Record jar checksums (to pin versions later)
         run: |
