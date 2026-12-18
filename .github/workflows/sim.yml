@@ -110,12 +110,12 @@ jobs:
 
       - name: Copy scripts into the server
         env:
-          GROUPS: ${{ inputs.script_groups || 'Core boot,claim (GriefPrevention),item admin' }}
+          SCRIPT_GROUPS: ${{ inputs.script_groups || 'Core boot,claim (GriefPrevention),item admin' }}
         run: |
           set -euo pipefail
           DEST=server/plugins/Skript/scripts
           mkdir -p "$DEST"
-          IFS=',' read -ra ARR <<< "$GROUPS"
+          IFS=',' read -ra ARR <<< "$SCRIPT_GROUPS"
           for group in "${ARR[@]}"; do
             group="${group# }"; group="${group% }"
             case "$group" in
@@ -140,13 +140,13 @@ jobs:
           setsid bash -c 'tail -f console | java -Xmx1G -jar paper.jar --nogui > server.log 2>&1' </dev/null >/dev/null 2>&1 &
           setsid sleep infinity > console &
 
-          for i in $(seq 1 180); do
+          for _ in $(seq 1 180); do
             if grep -q 'Done (' server.log 2>/dev/null; then break; fi
             if ! pgrep -f 'paper.jar --nogui' >/dev/null; then
               echo "::error::server process exited during startup"
           echo "--- ls server/ ---"; ls -la; echo "--- plugins/ ---"; ls -la plugins || true
           echo "--- server.log ---"; tail -n 120 server.log 2>/dev/null || echo "(no server.log in $(pwd))"
-          echo "--- java procs ---"; ps -ef | grep -i "[j]ava" || echo "(no java process)"
+          echo "--- java procs ---"; pgrep -a java || echo "(no java process)"
           exit 1
             fi
             sleep 2
@@ -196,7 +196,7 @@ jobs:
         run: |
           if pgrep -f 'paper.jar --nogui' >/dev/null; then
             timeout 5 bash -c 'echo stop > console' || true
-            for i in $(seq 1 45); do
+            for _ in $(seq 1 45); do
               pgrep -f 'paper.jar --nogui' >/dev/null || break
               sleep 2
             done

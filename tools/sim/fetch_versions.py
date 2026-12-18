@@ -82,10 +82,18 @@ def validate(data, expected_paper_version):
     return paper, plugins
 
 
+USER_AGENT = "Server-simulator-MC/0.1 (+https://github.com/Ahmadzero4356/Server-simulator-MC)"
+
+
 def download(url):
-    """Return the bytes at url (separate function so tests can replace it)."""
+    """Return the bytes at url (separate function so tests can replace it).
+
+    Sends a descriptive User-Agent: the default "Python-urllib" is refused by
+    some download hosts (fill-data.papermc.io answered HTTP 403 to it on runners).
+    """
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(url, timeout=120) as resp:
+        with urllib.request.urlopen(req, timeout=120) as resp:
             return resp.read()
     except urllib.error.HTTPError as e:
         raise VersionsError(f"download failed: {url} returned HTTP {e.code}") from e

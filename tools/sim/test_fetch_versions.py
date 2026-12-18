@@ -150,3 +150,27 @@ class PaperApiTests(unittest.TestCase):
                 "plugins": [{"name": "A.jar", "url": "https://evil.example/A.jar", "sha256": "a" * 64}]}
         with self.assertRaises(fv.VersionsError):
             fv.validate(data, "26.3")
+
+
+class DownloadUserAgentTests(unittest.TestCase):
+    def test_request_carries_descriptive_user_agent(self):
+        seen = {}
+
+        class Resp:
+            def read(self):
+                return b"x"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_urlopen(req, timeout=None):
+            seen["ua"] = req.get_header("User-agent")
+            return Resp()
+
+        with mock.patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            fv.download("https://fill-data.papermc.io/v1/objects/x/paper.jar")
+        self.assertEqual(seen["ua"], fv.USER_AGENT)
+        self.assertNotIn("Python-urllib", seen["ua"])

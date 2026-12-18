@@ -1,0 +1,31 @@
+name: Simulator selftest
+
+# Tests the simulator itself: unit tests, YAML lint, and workflow lint.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout@v4, pinned to the SHA seen in this repo's run logs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Unit tests
+        run: python3 -I -m unittest discover -s tools/sim -p 'test_*.py'
+
+      - name: yamllint
+        run: |
+          pip install --user yamllint==1.35.1
+          python3 -m yamllint -d "{extends: default, rules: {line-length: disable, truthy: {check-keys: false}}}" .github/workflows
+
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7 "$RUNNER_TEMP"
+          # job_workflow_sha is a real GitHub context, but actionlint 1.7.7 does not know it yet.
+          "$RUNNER_TEMP/actionlint" -color -ignore 'property "job_workflow_sha" is not defined' .github/workflows/*.yml
