@@ -102,3 +102,12 @@ python3 -I tools/sim/rcon.py "$RCON_PASSWORD" "plugins"
 3. إغلاق Actions Access في Server-simulator-MC.
 4. تأكيد الترخيص مع المالك.
 5. تثبيت tag لإصدار المحاكي للمستدعين، ثم النشر العام عبر PR.
+
+## الحالة الفعلية (2026-12-19)
+
+- main: `sim.yml` (workflow قابل لإعادة الاستخدام)، `selftest.yml` ناجح، 30 اختبار وحدة.
+- تشغيل كامل ناجح من `Groups-Scripts-MC` على فرع `skripts-development` (run 50403942529).
+- كل الإجراءات في `sim.yml` مثبتة بـ SHA.
+- لا يوجد وسم إصدار بعد. `sim_ref` الافتراضي ما زال فارغاً.
+- البوت (`bot.js`) غير مختبر مع Paper 26.3، وما زال `continue-on-error`.
+- الأمن: راجع `docs/SECURITY.md`.
