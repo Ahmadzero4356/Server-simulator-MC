@@ -2,7 +2,7 @@
 
 محاكي خادم Minecraft يعمل داخل GitHub Actions. يشغّل Paper مع Skript والإضافات، ليتأكد من أن سكربتاتك تُحمَّل بدون أن تحتاج خادماً خاصاً.
 
-**اللغة:** العربية (هذا الملف). النسخة الإنجليزية: [README.md](../README.md).
+**اللغة:** العربية (هذا الملف). النسخة الإنجليزية: [README.md](README.md).
 
 ## البدء السريع
 
@@ -76,7 +76,7 @@ jobs:
 
 ## الترخيص
 
-- كود المحاكي: MIT. راجع [LICENSE](../LICENSE).
-- GriefPrevention: GPL-3.0. راجع [NOTICE](../NOTICE) ومجلد `server-assets/`.
+- كود المحاكي: MIT. راجع [LICENSE](LICENSE).
+- GriefPrevention: GPL-3.0. راجع [NOTICE](NOTICE) ومجلد `server-assets/`.
 
 هذا توضيح عام للاستخدام وليس استشارة قانونية.

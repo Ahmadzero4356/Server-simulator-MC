@@ -2,7 +2,7 @@
 
 A GitHub Actions workflow that starts a real Minecraft server (Paper + Skript + plugins) so you can check that your scripts load, without owning a server.
 
-**Language:** English (this file). Arabic guide: [docs/README.ar.md](docs/README.ar.md).
+**Language:** English (this file). Arabic guide: [README.ar.md](README.ar.md).
 
 ## Quick start
 
