@@ -1,48 +1,41 @@
 # Server-simulator-MC
 
-Runs a real Minecraft server (Paper + Skript + plugins) in GitHub Actions to check that your scripts load,
-without owning a server. Pick a `paper_version` that is at least the api-version of your plugins. Bot checks need a protocol library that knows that version.
+A GitHub Actions workflow that starts a real Minecraft server (Paper + Skript + plugins) so you can check that your scripts load, without owning a server.
 
-## Use it from your repo
+**Language:** English (this file). Arabic guide: [docs/README.ar.md](docs/README.ar.md).
 
-Create `.github/workflows/sim.yml` in your repo:
+## Quick start
+
+Create `.github/workflows/sim.yml` in your repository:
 
 ```yaml
 name: Skript server simulation
-on: [push]   # pull_request from forks gets a read-only token and cannot publish logs
+on: [push]
 jobs:
   sim:
     uses: Ahmadzero4356/Server-simulator-MC/.github/workflows/sim.yml@main
     with:
-      paper_version: "26.3"                       # must be >= the plugins' api-version
-      script_groups: "Core boot,claim (GriefPrevention),item admin"   # folders of .sk files
+      paper_version: "26.3"                 # must be >= the api-version of your plugins
+      script_groups: "Core boot,claim (GriefPrevention),item admin"
     permissions:
-      contents: write                             # only if you want logs on the ci-logs branch
+      contents: write                       # only if you want logs published to the ci-logs branch
 ```
 
-- Your scripts are the `.sk` files in the folders listed in `script_groups`.
-- Plugins: GriefPrevention is bundled in `server-assets/` (GPL-3.0, see that folder's README);
-  PlaceholderAPI and AuraSkills are downloaded from their GitHub releases.
-- Logs of each run are pushed to the `ci-logs` branch of your repo (`server.log`, `bot-transcript.txt`).
+- `paper_version`: Paper version to run. Default `26.3`.
+- `script_groups`: comma-separated folders that contain your `.sk` files.
+- `sim_read_token` (optional secret): a fine-grained, read-only token for this repository, needed only if the caller cannot read this repository.
 
-## What is checked
+Pull requests from forks get a read-only token and cannot publish logs.
 
-1. Paper starts with the plugins; Skript loads your scripts (reports `Can't understand` errors).
-2. RCON runs `plugins`, `skript reload all`, and a console command, and fails if GriefPrevention is not loaded.
-3. An optional Java bot joins the server (`continue-on-error`) until a protocol library supports the Paper version.
+## What the workflow checks
 
-## License
+1. Paper starts with the plugins. Skript loads your scripts and reports `Can't understand` errors.
+2. RCON runs the allowlisted commands from your scenario file. The job fails if an `expect` substring is missing.
+3. An optional Java bot joins the server (`continue-on-error`). It is not a reliable check for the current Paper version.
 
-Simulator code: MIT (see LICENSE). Bundled GriefPrevention jar: GPL-3.0 (see server-assets/).
+## Scenario file
 
-## Limits
-
-- The bot needs a protocol library that knows the Paper version; check before relying on it.
-- Player-only commands and player movement are not tested by RCON checks.
-
-## Owner scenarios (MVP)
-
-Put `sim-scenario.json` in the folder of your caller repo's scripts (the `scripts` checkout root). The simulator runs its steps as server console commands over RCON, after the server has loaded your scripts:
+Put `sim-scenario.json` in your scripts folder:
 
 ```json
 {"steps": [
@@ -51,9 +44,37 @@ Put `sim-scenario.json` in the folder of your caller repo's scripts (the `script
 ]}
 ```
 
-- Only allowlisted commands run (`plugins`, `list`, `version`, `tps`, `skript …`, `adminaction …`). The allowlist is in `tools/sim/scenario.py`; a caller cannot widen it from its own repo.
-- Limits: 50 steps, 200 characters per command, single line.
-- `expect` is an optional substring that must appear in the output.
-- Results go to `scenario-report.json`. Any failed expectation fails the job.
+- Only allowlisted commands run: `plugins`, `list`, `version`, `tps`, `skript ...`, `adminaction ...`. The allowlist is in `tools/sim/scenario.py`. A caller cannot widen it.
+- Limits: 50 steps, 200 characters per command, one line per command.
+- `expect` is an optional substring that must appear in the command output.
+- Results are written to `scenario-report.json`. Any failed expectation fails the job.
 
-**Not yet supported:** moving a player. That needs a protocol client that supports the server version (planned when one is available).
+## Bundled files and downloads
+
+- **GriefPrevention** is bundled in `server-assets/` under GPL-3.0. See `server-assets/README.md` and `server-assets/LICENSE-GPL-3.0.txt`.
+- **Paper, Skript, PlaceholderAPI, AuraSkills** are downloaded at run time. Each download is checked against a SHA-256 hash, and downloads are limited to an allowlist of hosts.
+- Version lists live in `tools/sim/default-versions.json`.
+
+## Limits
+
+- Player movement and player-only commands are **not** tested. RCON runs as the console.
+- The bot needs a protocol library that supports the Paper version. Check before relying on it.
+- Results show that scripts load and the listed commands respond. They do not measure performance or prove the absence of bugs.
+
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `.github/workflows/sim.yml` | Reusable workflow |
+| `tools/sim/` | Python helpers (version fetch, RCON, scenario, log check) and the bot |
+| `server-assets/` | Bundled GriefPrevention jar and its GPL-3.0 license |
+| `docs/` | Context, progress notes, and the Arabic guide |
+
+## Contributing
+
+Open an issue or a pull request. Changes to `main` go through a pull request.
+
+## License
+
+- Simulator code: MIT. See [LICENSE](LICENSE).
+- Bundled GriefPrevention: GPL-3.0. See [NOTICE](NOTICE) and `server-assets/`.

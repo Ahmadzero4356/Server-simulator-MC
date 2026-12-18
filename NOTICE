@@ -1,0 +1,12 @@
+Server-simulator-MC
+
+This repository contains code under the MIT License (see LICENSE).
+
+It also bundles a third-party file under a different license:
+
+- server-assets/GriefPrevention.jar, by its authors, licensed under GPL-3.0.
+  The license text is in server-assets/LICENSE-GPL-3.0.txt.
+  The GPL-3.0 applies to that file only, not to the MIT-licensed code here.
+
+Other components are downloaded at run time and are not redistributed here:
+Paper, Skript, PlaceholderAPI, AuraSkills. Each keeps its own license.
