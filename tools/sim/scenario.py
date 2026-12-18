@@ -23,6 +23,14 @@ ALLOWED_PREFIXES = ("plugins", "list", "version", "tps", "skript ", "adminaction
 MAX_STEPS = 50
 MAX_CMD_LEN = 200
 
+def is_allowed(cmd):
+    # Whole-word match: "listfoo" or "pluginsX" must not pass as "list"/"plugins".
+    return any(
+        cmd == p or cmd.startswith(p if p.endswith(" ") else p + " ")
+        for p in ALLOWED_PREFIXES
+    )
+
+
 def validate(data):
     if not isinstance(data, dict) or not isinstance(data.get("steps"), list):
         raise ValueError("scenario must be an object with a 'steps' list")
@@ -37,7 +45,7 @@ def validate(data):
             raise ValueError(f"step {i}: command length must be 1..{MAX_CMD_LEN}")
         if any(ord(c) < 32 or ord(c) == 127 for c in cmd):
             raise ValueError(f"step {i}: control characters not allowed")
-        if not cmd.startswith(ALLOWED_PREFIXES):
+        if not is_allowed(cmd):
             raise ValueError(f"step {i}: '{cmd}' is not in the allowlist")
         if "expect" in st and not isinstance(st["expect"], str):
             raise ValueError(f"step {i}: 'expect' must be a string")
