@@ -17,10 +17,10 @@ on:
         type: string
         default: "26.3"
       sim_ref:
-        description: "Branch/tag/SHA of this simulator to check out (empty = github.job_workflow_sha, which can resolve to the default branch)"
+        description: "Branch/tag/SHA of this simulator to check out. Default is the v0.1.0 release tag."
         required: false
         type: string
-        default: ""
+        default: "v0.1.0"
       script_groups:
         description: "Comma-separated folders of .sk files in the caller repo"
         required: false
