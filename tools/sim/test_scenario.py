@@ -60,5 +60,39 @@ class ScenarioBoundaryTests(unittest.TestCase):
             sc.validate(steps({"cmd": 5}))
 
 
+class MoveStepTests(unittest.TestCase):
+    def test_move_with_allowlisted_fallback_is_valid(self):
+        sc.validate(steps({"move": {"x": 0, "y": 64, "z": 0}, "fallback": {"cmd": "plugins", "expect": "GriefPrevention"}}))
+
+    def test_move_only_without_fallback_is_valid_but_fails_at_run(self):
+        sc.validate(steps({"move": {"x": 0, "y": 64, "z": 0}}))
+        self.assertEqual(sc.plan_step({"move": {}})[0], "fail")
+
+    def test_fallback_command_must_be_allowlisted(self):
+        with self.assertRaisesRegex(ValueError, "not in the allowlist"):
+            sc.validate(steps({"move": {}, "fallback": {"cmd": "stop"}}))
+
+    def test_cmd_and_move_together_rejected(self):
+        with self.assertRaisesRegex(ValueError, "either 'cmd' or 'move'"):
+            sc.validate(steps({"cmd": "list", "move": {}}))
+
+    def test_move_must_be_object(self):
+        with self.assertRaisesRegex(ValueError, "'move' must be an object"):
+            sc.validate(steps({"move": "north"}))
+
+    def test_plan_normal_step(self):
+        self.assertEqual(sc.plan_step({"cmd": "list", "expect": "x"}), ("cmd", "list", "x"))
+
+    def test_plan_move_uses_fallback_without_client(self):
+        self.assertEqual(
+            sc.plan_step({"move": {}, "fallback": {"cmd": "tps", "expect": "TPS"}}),
+            ("fallback", "tps", "TPS"),
+        )
+
+    def test_unsupported_client_is_explicit_error(self):
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            sc.plan_step({"move": {}}, client="mineflayer")
+
+
 if __name__ == "__main__":
     unittest.main()
