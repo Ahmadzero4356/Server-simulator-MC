@@ -106,9 +106,10 @@ python3 -I tools/sim/rcon.py "$RCON_PASSWORD" "plugins"
 ## الحالة الفعلية (2026-12-19)
 
 - main: `sim.yml` (workflow قابل لإعادة الاستخدام)، `selftest.yml` ناجح، 38 اختبار وحدة.
-- الإصدار `v0.1.0` منشور على GitHub. الـ workflow يستخدمه افتراضياً (`sim_ref`).
-- تشغيل كامل ناجح من `Groups-Scripts-MC` على `skripts-development` باستخدام `sim.yml@v0.1.0` (run 50531267165): تحميل Paper، والخادم، والسكربتات، والسيناريو، ونشر السجلات. هذا يُثبت الـ actions المرقّاة.
-- خطوة `move` الاختيارية مدمجة: لا يوجد عميل بروتوكول مدعوم لـ Paper 26.3، فينفَّذ `fallback` بدلاً من الحركة.
+- الإصدار `v0.1.0` (الوسم على `63549c1`) منشور على GitHub، ويحتوي 30 اختبار وحدة و`upload/download-artifact` من الإصدار v4.
+- تشغيل كامل ناجح من `Groups-Scripts-MC` على `skripts-development` باستخدام `sim.yml@v0.1.0` (run 50531267165): تحميل Paper، والخادم، والسكربتات، والسيناريو، ونشر السجلات.
+- على main (PR #16) رُفعت الـ actions إلى `upload-artifact` v7 و`download-artifact` v8، ولم يُشغَّل بعد تشغيل كامل يثبت هذه النسخ.
+- خطوة `move` الاختيارية مدمجة على main (PR #17)، وليست في الوسم `v0.1.0`. لا يوجد عميل بروتوكول مدعوم لـ Paper 26.3، فينفَّذ `fallback` بدلاً من الحركة.
 - كل الإجراءات في `sim.yml` مثبتة بـ SHA، وDependabot مفعّل لها.
-- غير مُختبر: البوت (`bot.js`، `continue-on-error`)، وحركة اللاعب الحقيقية.
+- غير مُختبر: البوت (`bot.js`، `continue-on-error`)، وحركة اللاعب الحقيقية، ونسخ v7/v8 على main.
 - الأمن: راجع `docs/SECURITY.md`.
