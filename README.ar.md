@@ -13,7 +13,7 @@ name: Skript server simulation
 on: [push]
 jobs:
   sim:
-    uses: Ahmadzero4356/Server-simulator-MC/.github/workflows/sim.yml@main
+    uses: Ahmadzero4356/Server-simulator-MC/.github/workflows/sim.yml@v0.1.0
     with:
       paper_version: "26.3"                 # يجب أن يكون >= api-version للإضافات
       script_groups: "Core boot,claim (GriefPrevention),item admin"
