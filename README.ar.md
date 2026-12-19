@@ -49,6 +49,20 @@ jobs:
 - `expect` نص اختياري يجب أن يظهر في مخرجات الأمر.
 - النتائج تُكتب في `scenario-report.json`، وأي `expect` فاشل يُفشل المهمة.
 
+### خطوة الحركة (اختيارية)
+
+يمكن لخطوة أن تحرّك لاعباً بدل تنفيذ أمر:
+
+```json
+{"steps": [
+  {"move": {"x": 0, "y": 64, "z": 0}, "fallback": {"cmd": "plugins", "expect": "GriefPrevention"}}
+]}
+```
+
+- تحريك لاعب حقيقي يحتاج عميل بروتوكول يدعم إصدار الخادم. لا يوجد عميل مدعوم لـ Paper 26.3 حتى الآن، لذلك يُنفَّذ `fallback` بدلاً منه، وتُسجَّل النتيجة `fallback for move`.
+- خطوة حركة بدون `fallback` تفشل برسالة `move: unsupported on this simulator version`، ولا تمرّ بصمت أبداً.
+- تُضبط `SIM_PROTOCOL_CLIENT` بعد إضافة العميل إلى `SUPPORTED_PROTOCOL_CLIENTS` في `tools/sim/scenario.py`. اختيار عميل غير مدعوم يُعدّ خطأً.
+
 ## الملفات المرفقة والتحميلات
 
 - **GriefPrevention** مرفق في `server-assets/` بترخيص GPL-3.0. راجع `server-assets/README.md`.

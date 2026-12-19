@@ -49,6 +49,20 @@ Put `sim-scenario.json` in your scripts folder:
 - `expect` is an optional substring that must appear in the command output.
 - Results are written to `scenario-report.json`. Any failed expectation fails the job.
 
+### Move steps (optional)
+
+A step may move a player instead of running a command:
+
+```json
+{"steps": [
+  {"move": {"x": 0, "y": 64, "z": 0}, "fallback": {"cmd": "plugins", "expect": "GriefPrevention"}}
+]}
+```
+
+- Moving a real player needs a protocol client that supports the server version. None is supported for Paper 26.3 yet, so the simulator runs the `fallback` command instead and marks the result `fallback for move`.
+- A move step without a `fallback` fails with `move: unsupported on this simulator version`. It never passes silently.
+- Set `SIM_PROTOCOL_CLIENT` to a client name only after one is added to `SUPPORTED_PROTOCOL_CLIENTS` in `tools/sim/scenario.py`. Naming an unsupported client is an error.
+
 ## Bundled files and downloads
 
 - **GriefPrevention** is bundled in `server-assets/` under GPL-3.0. See `server-assets/README.md` and `server-assets/LICENSE-GPL-3.0.txt`.
