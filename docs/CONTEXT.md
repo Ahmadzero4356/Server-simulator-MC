@@ -105,9 +105,10 @@ python3 -I tools/sim/rcon.py "$RCON_PASSWORD" "plugins"
 
 ## الحالة الفعلية (2026-12-19)
 
-- main: `sim.yml` (workflow قابل لإعادة الاستخدام)، `selftest.yml` ناجح، 30 اختبار وحدة.
-- تشغيل كامل ناجح من `Groups-Scripts-MC` على فرع `skripts-development` (run 50403942529).
-- كل الإجراءات في `sim.yml` مثبتة بـ SHA.
-- لا يوجد وسم إصدار بعد. `sim_ref` الافتراضي ما زال فارغاً.
-- البوت (`bot.js`) غير مختبر مع Paper 26.3، وما زال `continue-on-error`.
+- main: `sim.yml` (workflow قابل لإعادة الاستخدام)، `selftest.yml` ناجح، 38 اختبار وحدة.
+- الإصدار `v0.1.0` منشور على GitHub. الـ workflow يستخدمه افتراضياً (`sim_ref`).
+- تشغيل كامل ناجح من `Groups-Scripts-MC` على `skripts-development` باستخدام `sim.yml@v0.1.0` (run 50531267165): تحميل Paper، والخادم، والسكربتات، والسيناريو، ونشر السجلات. هذا يُثبت الـ actions المرقّاة.
+- خطوة `move` الاختيارية مدمجة: لا يوجد عميل بروتوكول مدعوم لـ Paper 26.3، فينفَّذ `fallback` بدلاً من الحركة.
+- كل الإجراءات في `sim.yml` مثبتة بـ SHA، وDependabot مفعّل لها.
+- غير مُختبر: البوت (`bot.js`، `continue-on-error`)، وحركة اللاعب الحقيقية.
 - الأمن: راجع `docs/SECURITY.md`.
