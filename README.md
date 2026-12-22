@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/server-simulator-mc-banner.jpg" alt="Server Simulator MC" width="773"></p>
+
 # Server-simulator-MC
 
 A GitHub Actions workflow that starts a real Minecraft server (Paper + Skript + plugins) so you can check that your scripts load, without owning a server.
