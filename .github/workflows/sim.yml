@@ -180,6 +180,22 @@ jobs:
           grep -q "GriefPrevention" rcon-out.txt || { echo "::error::GriefPrevention not listed"; exit 1; }
           if grep -q "Could not load\|Unsupported API" server/server.log 2>/dev/null; then echo "::error::plugin load errors"; exit 1; fi
 
+      - name: LuckPerms owner group for the simulator bot (admin tests)
+        # Gives SimBot the owner group so zmx.admin.* checks can be exercised.
+        # Needs LuckPerms loaded on the server (jars are not pinned yet; see PR).
+        # The bot uses online-mode=false, so its UUID is the offline UUID of "SimBot".
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          BOT_UUID=$(python3 -I -c 'import hashlib, uuid; h = bytearray(hashlib.md5(b"OfflinePlayer:SimBot").digest()); h[6] = (h[6] & 0x0f) | 0x30; h[8] = (h[8] & 0x3f) | 0x80; print(uuid.UUID(bytes=bytes(h)))')
+          python3 -I sim/tools/sim/rcon.py "$RCON_PASSWORD" \
+            "lp creategroup owner" \
+            "lp group owner permission set zmx.admin.* true" \
+            "lp user $BOT_UUID parent set owner" 2>&1 | tee rcon-luckperms.txt
+          if grep -qi "unknown command" rcon-luckperms.txt; then
+            echo "::warning::LuckPerms commands not available (plugin missing or not loaded)"
+          fi
+
       - name: Owner scenario (allowlisted commands only)
         if: hashFiles('scripts/sim-scenario.json') != ''
         run: python3 -I sim/tools/sim/scenario.py scripts/sim-scenario.json "$RCON_PASSWORD"
